@@ -1,0 +1,56 @@
+body {
+    font-family: 'Be Vietnam Pro', sans-serif;
+    background-color: #f4f7fb;
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+.navbar-evoting {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    box-shadow: 0 4px 15px rgba(15, 23, 42, 0.12);
+}
+.hero-banner {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+    color: white;
+    border-radius: 1.25rem;
+    padding: 3rem 2.5rem;
+    box-shadow: 0 12px 30px rgba(37, 99, 235, 0.2);
+}
+.card-modern {
+    border: none;
+    border-radius: 1rem;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    background: #ffffff;
+}
+.card-modern:hover {
+    box-shadow: 0 8px 25px rgba(15, 23, 42, 0.09);
+}
+.candidate-option {
+    border: 2px solid #e2e8f0;
+    border-radius: 0.85rem;
+    padding: 1.15rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: block;
+}
+.candidate-option:hover {
+    border-color: #3b82f6;
+    background-color: #f8fafc;
+}
+.candidate-option:has(input:checked) {
+    border-color: #2563eb;
+    background-color: #eff6ff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+.badge-status {
+    padding: 0.45em 0.85em;
+    font-weight: 600;
+    border-radius: 999px;
+}
+footer {
+    margin-top: auto;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+}
