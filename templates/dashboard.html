@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Bảng điều khiển - E-Voting RSA{% endblock %}
+{% block content %}
+<div class="card card-modern p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge {% if user.role == 'admin' %}bg-danger{% else %}bg-primary{% endif %} rounded-pill mb-2">
+                {% if user.role == 'admin' %}<i class="bi bi-shield-fill-check me-1"></i>Quản trị viên Hệ thống{% else %}<i class="bi bi-person-check-fill me-1"></i>Cử tri Chính thức{% endif %}
+            </span>
+            <h3 class="fw-bold mb-1">Xin chào, {{ user.full_name }}!</h3>
+            <p class="text-muted mb-0 small">
+                <i class="bi bi-card-heading me-1"></i> Mã định danh: <strong>{{ user.identity_id }}</strong>
+                {% if user.email %} | <i class="bi bi-envelope me-1"></i> {{ user.email }}{% endif %}
+                {% if user.phone %} | <i class="bi bi-telephone me-1"></i> {{ user.phone }}{% endif %}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('profile') }}" class="btn btn-outline-primary px-4 py-2 fw-semibold rounded-3">
+                <i class="bi bi-person-circle me-1"></i> Hồ sơ cá nhân
+            </a>
+            {% if user.role == 'admin' %}
+                <a href="{{ url_for('manage_elections') }}" class="btn btn-primary px-4 py-2 fw-semibold rounded-3">
+                    <i class="bi bi-sliders me-1"></i> Quản lý Cuộc bỏ phiếu
+                </a>
+                <a href="{{ url_for('manage_users') }}" class="btn btn-outline-danger px-4 py-2 fw-semibold rounded-3">
+                    <i class="bi bi-people-fill me-1"></i> Quản lý Tài khoản
+                </a>
+            {% else %}
+                <a href="{{ url_for('voter_elections') }}" class="btn btn-primary px-4 py-2 fw-semibold rounded-3">
+                    <i class="bi bi-box-seam me-1"></i> Danh sách Cuộc bỏ phiếu của tôi
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if user.role == 'admin' %}
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card card-modern p-4 h-100 border-start border-4 border-primary">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <p class="text-muted small text-uppercase fw-bold mb-1">Tổng số Cử tri đã đăng ký</p>
+                    <h2 class="fw-bold text-primary mb-0">{{ voter_count }}</h2>
+                </div>
+                <div class="fs-1 text-primary opacity-50"><i class="bi bi-people-fill"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card card-modern p-4 h-100 border-start border-4 border-success">
+            <h5 class="fw-bold mb-2"><i class="bi bi-gear-wide-connected text-success me-2"></i>Tác vụ Quản trị nhanh</h5>
+            <p class="text-muted small mb-3">Tạo cuộc bầu cử mới, cấu hình danh sách ứng viên, cấp quyền cử tri hợp lệ và công bố kết quả kiểm phiếu.</p>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('create_election') }}" class="btn btn-success btn-sm fw-semibold px-3">
+                    <i class="bi bi-plus-circle me-1"></i> Tạo Cuộc bỏ phiếu mới
+                </a>
+                <a href="{{ url_for('manage_elections') }}" class="btn btn-outline-secondary btn-sm px-3">
+                    Xem tất cả
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card card-modern p-4 border-start border-4 border-info">
+    <h5 class="fw-bold mb-2"><i class="bi bi-info-circle-fill text-info me-2"></i>Hướng dẫn Bỏ phiếu An toàn</h5>
+    <ol class="small text-muted mb-3">
+        <li>Truy cập mục <strong>Danh sách Cuộc bỏ phiếu của tôi</strong> để xem các cuộc bầu cử mà mã định danh <code>{{ user.identity_id }}</code> được cấp quyền.</li>
+        <li>Chọn ứng viên tín nhiệm và nhấn gửi phiếu. Lá phiếu của bạn sẽ được mã hóa tự động bằng RSA-OAEP &amp; AES-GCM.</li>
+        <li>Mỗi cử tri chỉ được bỏ phiếu <strong>01 lần duy nhất</strong> cho mỗi cuộc bầu cử.</li>
+    </ol>
+    <div>
+        <a href="{{ url_for('voter_elections') }}" class="btn btn-info text-white fw-semibold btn-sm px-3">
+            <i class="bi bi-check2-square me-1"></i> Đi tới Phòng bỏ phiếu
+        </a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Bỏ phiếu: {{ election.title }}{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('voter_elections') }}" class="text-decoration-none small fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách cuộc bỏ phiếu
+    </a>
+</div>
+
+<div class="card card-modern p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h3 class="fw-bold mb-1">{{ election.title }}</h3>
+            <p class="text-muted small mb-0">{{ election.description }}</p>
+        </div>
+        <div>
+            {% if has_voted %}
+                <span class="badge bg-success fs-6 px-3 py-2 rounded-pill">
+                    <i class="bi bi-patch-check-fill me-1"></i> Bạn đã hoàn thành bỏ phiếu
+                </span>
+            {% elif is_open %}
+                <span class="badge bg-primary fs-6 px-3 py-2 rounded-pill">
+                    <i class="bi bi-unlock-fill me-1"></i> Đang mở nhận phiếu
+                </span>
+            {% else %}
+                <span class="badge bg-secondary fs-6 px-3 py-2 rounded-pill">
+                    <i class="bi bi-lock-fill me-1"></i> Hiện không nhận phiếu
+                </span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if has_voted %}
+<div class="card card-modern p-5 text-center border-top border-4 border-success">
+    <div class="text-success mb-3"><i class="bi bi-shield-fill-check" style="font-size: 4rem;"></i></div>
+    <h4 class="fw-bold">Phiếu bầu của bạn đã được mã hóa và lưu trữ an toàn!</h4>
+    <p class="text-muted small mx-auto" style="max-width: 560px;">
+        Lá phiếu đã được mã hóa bằng thuật toán <strong>AES-256-GCM</strong> và bọc khóa bằng <strong>RSA-3072-OAEP</strong>. Danh tính của bạn hoàn toàn tách biệt khỏi nội dung lá phiếu.
+    </p>
+    {% if election.status == 'closed' or now >= election.end_at %}
+    <div class="mt-3">
+        <a href="{{ url_for('election_results', election_id=election.id) }}" class="btn btn-warning fw-semibold px-4">
+            <i class="bi bi-trophy-fill me-1"></i> Xem Kết quả Chung cuộc
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% elif is_open %}
+<div class="card card-modern p-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-check2-circle text-primary me-2"></i>Chọn 01 Ứng viên bạn tín nhiệm</h5>
+    <form method="POST" action="{{ url_for('cast_vote', election_id=election.id) }}" onsubmit="return confirm('Xác nhận gửi phiếu bầu? Bạn chỉ được bỏ phiếu 01 lần duy nhất và không thể thay đổi sau khi gửi.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="vstack gap-3 mb-4">
+            {% for candidate in election.candidates %}
+            <label class="candidate-option">
+                <div class="d-flex align-items-center gap-3">
+                    <input class="form-check-input fs-4 mt-0" type="radio" name="candidate_id" value="{{ candidate.id }}" required>
+                    <div>
+                        <div class="fw-bold fs-5 text-dark">{{ candidate.name }}</div>
+                        <div class="text-muted small">{{ candidate.description or 'Ứng viên chính thức của cuộc bỏ phiếu.' }}</div>
+                    </div>
+                </div>
+            </label>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold rounded-3 shadow-sm">
+            <i class="bi bi-lock-fill me-1"></i> Mã hóa RSA &amp; Gửi Phiếu bầu
+        </button>
+    </form>
+</div>
+{% else %}
+<div class="alert alert-warning rounded-3">
+    <i class="bi bi-info-circle-fill me-2"></i> Cuộc bỏ phiếu hiện chưa mở hoặc đã kết thúc thời gian nhận phiếu.
+    {% if election.status == 'closed' or now >= election.end_at %}
+        <a href="{{ url_for('election_results', election_id=election.id) }}" class="fw-bold ms-2">Xem kết quả tại đây &rarr;</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

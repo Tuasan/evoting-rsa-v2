@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Danh sách Cử tri - {{ election.title }}{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('election_detail', election_id=election.id) }}" class="text-decoration-none small fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại chi tiết cuộc bỏ phiếu
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card card-modern p-4">
+            <h5 class="fw-bold mb-2"><i class="bi bi-person-fill-add text-primary me-2"></i>Cấp quyền Bỏ phiếu</h5>
+            <p class="text-muted small mb-3">Cuộc bỏ phiếu: <strong>{{ election.title }}</strong></p>
+            {% if election.status == 'draft' %}
+            <form method="POST" action="{{ url_for('manage_eligibility', election_id=election.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Mã định danh Cử tri (CCCD/MSSV)</label>
+                    <input type="text" name="identity_id" class="form-control" placeholder="VD: VOTER001" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-plus-lg me-1"></i> Thêm Mã định danh
+                </button>
+            </form>
+            {% else %}
+            <div class="alert alert-warning small mb-0">
+                Chỉ được chỉnh sửa danh sách cử tri khi cuộc bỏ phiếu còn ở trạng thái <strong>Bản nháp</strong>.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card card-modern p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-card-checklist text-primary me-2"></i>Cử tri Đủ điều kiện ({{ entries|length }})</h5>
+            {% if entries %}
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã định danh</th>
+                            <th>Trạng thái bỏ phiếu</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in entries %}
+                        <tr>
+                            <td class="fw-semibold"><code>{{ entry.identity_id }}</code></td>
+                            <td>
+                                {% if entry.voted %}
+                                    <span class="badge bg-success rounded-pill"><i class="bi bi-check-lg me-1"></i>Đã bỏ phiếu</span>
+                                {% else %}
+                                    <span class="badge bg-secondary rounded-pill">Chưa bỏ phiếu</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if election.status == 'draft' %}
+                                <form method="POST" action="{{ url_for('delete_eligibility', election_id=election.id, entry_id=entry.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted small">Đã khóa</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">Chưa có mã định danh nào trong danh sách cử tri.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

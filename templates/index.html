@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero-banner mb-4">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <span class="badge bg-warning text-dark mb-3 px-3 py-2 rounded-pill fw-semibold">
+                <i class="bi bi-shield-check me-1"></i> Chuẩn Mật mã RSA-OAEP &amp; AES-GCM
+            </span>
+            <h1 class="display-6 fw-bold mb-3">Hệ thống Bỏ phiếu Điện tử An toàn &amp; Minh bạch</h1>
+            <p class="lead opacity-90 mb-4">
+                Mỗi lá phiếu được mã hóa độc lập bằng AES-256-GCM và bọc khóa bằng RSA-3072-OAEP, tách rời hoàn toàn danh tính cử tri khỏi nội dung bầu chọn.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-light btn-lg fw-semibold px-4 shadow-sm text-primary">
+                        <i class="bi bi-arrow-right-circle-fill me-2"></i> Vào Bảng điều khiển
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn-warning btn-lg fw-semibold px-4 shadow-sm">
+                        <i class="bi bi-box-arrow-in-right me-2"></i> Đăng nhập Hệ thống
+                    </a>
+                    <a href="{{ url_for('register') }}" class="btn btn-outline-light btn-lg px-4">
+                        <i class="bi bi-person-plus-fill me-2"></i> Đăng ký Tài khoản Cử tri
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-lg-4 d-none d-lg-block text-center">
+            <i class="bi bi-box2-heart-fill" style="font-size: 7.5rem; opacity: 0.85;"></i>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card card-modern h-100 p-4">
+            <div class="text-primary fs-2 mb-2"><i class="bi bi-key-fill"></i></div>
+            <h5 class="fw-bold">Mã hóa Lai RSA &amp; AES</h5>
+            <p class="text-muted small mb-0">Lá phiếu được khóa bằng AES-256-GCM và bọc khóa phiên bằng khóa công khai RSA 3072-bit ngay khi cử tri gửi phiếu.</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-modern h-100 p-4">
+            <div class="text-success fs-2 mb-2"><i class="bi bi-incognito"></i></div>
+            <h5 class="fw-bold">Khuyết danh Tuyệt đối</h5>
+            <p class="text-muted small mb-0">Cơ sở dữ liệu tách biệt bảng trạng thái cử tri và bảng lưu phiếu bầu, không lưu bất kỳ mã định danh nào kèm theo lá phiếu.</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-modern h-100 p-4">
+            <div class="text-danger fs-2 mb-2"><i class="bi bi-fingerprint"></i></div>
+            <h5 class="fw-bold">Chống Bỏ phiếu Lặp &amp; Sửa phiếu</h5>
+            <p class="text-muted small mb-0">Kiểm soát bỏ phiếu một lần duy nhất bằng giao dịch nguyên tử và tự động phát hiện mọi hành vi can thiệp bản mã khi kiểm phiếu.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Quản lý Cuộc bỏ phiếu - Admin{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-collection-fill text-primary me-2"></i>Quản lý Cuộc bỏ phiếu</h3>
+        <p class="text-muted small mb-0">Thiết lập cuộc bầu cử, ứng viên, danh sách cử tri đủ điều kiện và đóng/mở thùng phiếu</p>
+    </div>
+    <a href="{{ url_for('create_election') }}" class="btn btn-primary fw-semibold px-4">
+        <i class="bi bi-plus-lg me-1"></i> Tạo Cuộc bỏ phiếu
+    </a>
+</div>
+
+{% if elections %}
+<div class="row g-4">
+    {% for election in elections %}
+    <div class="col-md-6">
+        <div class="card card-modern h-100 p-4 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="fw-bold mb-0">{{ election.title }}</h5>
+                    {% if election.status == 'draft' %}
+                        <span class="badge bg-secondary badge-status">Bản nháp</span>
+                    {% elif election.status == 'open' %}
+                        <span class="badge bg-success badge-status">Đang mở</span>
+                    {% else %}
+                        <span class="badge bg-dark badge-status">Đã đóng</span>
+                    {% endif %}
+                </div>
+                <p class="text-muted small mb-3">{{ election.description or 'Không có mô tả chi tiết.' }}</p>
+                <div class="bg-light rounded-3 p-2 small text-secondary mb-3">
+                    <div><i class="bi bi-calendar-event me-1"></i> <strong>Bắt đầu:</strong> {{ election.start_at.strftime('%d/%m/%Y %H:%M') }}</div>
+                    <div><i class="bi bi-calendar-check me-1"></i> <strong>Kết thúc:</strong> {{ election.end_at.strftime('%d/%m/%Y %H:%M') }}</div>
+                    <div><i class="bi bi-person-lines-fill me-1"></i> <strong>Số ứng viên:</strong> {{ election.candidates|length }}</div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                <a href="{{ url_for('election_detail', election_id=election.id) }}" class="btn btn-sm btn-primary fw-semibold">
+                    <i class="bi bi-gear me-1"></i> Chi tiết &amp; Ứng viên
+                </a>
+                <a href="{{ url_for('manage_eligibility', election_id=election.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-person-check me-1"></i> Danh sách Cử tri
+                </a>
+                {% if election.status == 'draft' %}
+                <a href="{{ url_for('edit_election', election_id=election.id) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-pencil-square me-1"></i> Sửa
+                </a>
+                {% endif %}
+                {% if election.status == 'closed' %}
+                <a href="{{ url_for('election_results', election_id=election.id) }}" class="btn btn-sm btn-warning fw-semibold">
+                    <i class="bi bi-bar-chart-fill me-1"></i> Kết quả
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card card-modern p-5 text-center">
+    <i class="bi bi-inbox fs-1 text-muted mb-2"></i>
+    <h5 class="fw-bold">Chưa có cuộc bỏ phiếu nào</h5>
+    <p class="text-muted small">Hãy tạo cuộc bỏ phiếu đầu tiên để bắt đầu thêm ứng viên và cử tri.</p>
+</div>
+{% endif %}
+{% endblock %}

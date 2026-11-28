@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Hồ sơ cá nhân - E-Voting RSA{% endblock %}
+{% block content %}
+<div class="row justify-content-center my-3">
+    <div class="col-lg-7">
+        <div class="card card-modern p-4 p-md-5">
+            <h4 class="fw-bold mb-1">
+                <i class="bi bi-person-circle text-primary me-2"></i>Hồ sơ cá nhân
+            </h4>
+            <p class="text-muted small mb-4">Mã định danh là cố định và không thể sửa. Đổi Email, Số điện thoại hoặc mật khẩu cần nhập lại mật khẩu hiện tại.</p>
+            <form method="POST" action="{{ url_for('profile') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Mã định danh (cố định)</label>
+                        <input type="text" class="form-control" value="{{ user.identity_id }}" readonly disabled>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="email" name="email" class="form-control" value="{{ user.email or '' }}" placeholder="name@example.com">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số điện thoại</label>
+                        <input type="text" name="phone" class="form-control" value="{{ user.phone or '' }}" placeholder="09xxxxxxxx">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Địa chỉ</label>
+                        <input type="text" name="address" class="form-control" value="{{ user.address or '' }}" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố">
+                    </div>
+                </div>
+                <hr class="my-4">
+                <h5 class="fw-bold mb-3">Đổi mật khẩu (để trống nếu không đổi)</h5>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Mật khẩu hiện tại</label>
+                        <input type="password" name="current_password" class="form-control" placeholder="Bắt buộc khi đổi Email, Số điện thoại hoặc mật khẩu">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Mật khẩu mới (ít nhất 12 ký tự)</label>
+                        <input type="password" name="new_password" class="form-control" minlength="12">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Nhập lại mật khẩu mới</label>
+                        <input type="password" name="confirm_password" class="form-control" minlength="12">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mt-4 rounded-3">
+                    <i class="bi bi-save me-1"></i> Lưu thay đổi
+                </button>
+            </form>
+            <div class="text-center small mt-3">
+                <a href="{{ url_for('dashboard') }}" class="fw-semibold text-decoration-none">Quay lại Bảng điều khiển</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

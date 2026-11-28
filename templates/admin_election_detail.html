@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Chi tiết: {{ election.title }}{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('manage_elections') }}" class="text-decoration-none small fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách cuộc bỏ phiếu
+    </a>
+</div>
+
+<div class="card card-modern p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <h3 class="fw-bold mb-0">{{ election.title }}</h3>
+                {% if election.status == 'draft' %}
+                    <span class="badge bg-secondary badge-status">Bản nháp</span>
+                {% elif election.status == 'open' %}
+                    <span class="badge bg-success badge-status">Đang mở nhận phiếu</span>
+                {% else %}
+                    <span class="badge bg-dark badge-status">Đã đóng</span>
+                {% endif %}
+            </div>
+            <p class="text-muted mb-2">{{ election.description or 'Không có mô tả.' }}</p>
+            <div class="small text-secondary">
+                <i class="bi bi-clock me-1"></i> <strong>Khung giờ:</strong> {{ election.start_at.strftime('%d/%m/%Y %H:%M') }} &rarr; {{ election.end_at.strftime('%d/%m/%Y %H:%M') }}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('manage_eligibility', election_id=election.id) }}" class="btn btn-outline-primary btn-sm fw-semibold">
+                <i class="bi bi-person-check-fill me-1"></i> Quản lý Cử tri hợp lệ
+            </a>
+            {% if election.status == 'draft' %}
+                <a href="{{ url_for('edit_election', election_id=election.id) }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-pencil me-1"></i> Sửa
+                </a>
+                <form method="POST" action="{{ url_for('open_election', election_id=election.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                        <i class="bi bi-unlock-fill me-1"></i> Mở cuộc bỏ phiếu
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('delete_election', election_id=election.id) }}" class="d-inline" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bản nháp này?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-trash me-1"></i> Xóa nháp
+                    </button>
+                </form>
+            {% elif election.status == 'open' %}
+                <form method="POST" action="{{ url_for('close_election', election_id=election.id) }}" class="d-inline" onsubmit="return confirm('Đóng cuộc bỏ phiếu để bắt đầu giải mã kiểm phiếu?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+                        <i class="bi bi-lock-fill me-1"></i> Đóng cuộc bỏ phiếu
+                    </button>
+                </form>
+            {% endif %}
+
+            {% if election.status == 'closed' or now >= election.end_at %}
+                <a href="{{ url_for('election_results', election_id=election.id) }}" class="btn btn-warning btn-sm fw-semibold">
+                    <i class="bi bi-bar-chart-line-fill me-1"></i> Xem Kết quả Kiểm phiếu
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card card-modern p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-person-workspace text-primary me-2"></i>Danh sách Ứng viên ({{ election.candidates|length }})</h5>
+            {% if election.candidates %}
+                <div class="list-group list-group-flush">
+                    {% for cand in election.candidates %}
+                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="fw-bold mb-1">{{ cand.name }}</h6>
+                            <p class="text-muted small mb-0">{{ cand.description or 'Chưa có thông tin giới thiệu.' }}</p>
+                        </div>
+                        {% if election.status == 'draft' %}
+                        <form method="POST" action="{{ url_for('delete_candidate', election_id=election.id, candidate_id=cand.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-muted small">Chưa có ứng viên nào. Cần ít nhất 02 ứng viên để mở cuộc bỏ phiếu.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card card-modern p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-person-plus-fill text-success me-2"></i>Thêm Ứng viên Mới</h5>
+            {% if election.status == 'draft' %}
+            <form method="POST" action="{{ url_for('add_candidate', election_id=election.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Họ tên Ứng viên <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="Nhập tên ứng viên..." required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Mô tả / Chương trình hành động</label>
+                    <textarea name="description" class="form-control" rows="3" placeholder="Tóm tắt thông tin ứng viên..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-success w-100 fw-semibold">
+                    <i class="bi bi-plus-circle me-1"></i> Thêm vào danh sách
+                </button>
+            </form>
+            {% else %}
+            <div class="alert alert-secondary small mb-0">
+                <i class="bi bi-lock me-1"></i> Danh sách ứng viên đã được khóa sau khi mở cuộc bỏ phiếu để đảm bảo tính toàn vẹn.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

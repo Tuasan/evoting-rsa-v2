@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Quản lý Tài khoản - Admin{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('admin_dashboard') }}" class="text-decoration-none small fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại Bảng điều khiển
+    </a>
+</div>
+
+<div class="card card-modern p-4">
+    <h3 class="fw-bold mb-1"><i class="bi bi-people-fill text-primary me-2"></i>Quản lý Tài khoản</h3>
+    <p class="text-muted small mb-4">Khóa hoặc mở lại tài khoản cử tri. Xóa tài khoản là xóa mềm: tài khoản bị khóa và đánh dấu đã xóa, phiếu bầu đã bỏ và quyền bỏ phiếu đã dùng vẫn được giữ nguyên. Admin không thể tự khóa hoặc tự xóa chính mình.</p>
+
+    {% if users %}
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Họ tên</th>
+                    <th>Mã định danh</th>
+                    <th>Email</th>
+                    <th>Số điện thoại</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td class="fw-semibold">{{ u.full_name }}</td>
+                    <td><code>{{ u.identity_id }}</code></td>
+                    <td>{{ u.email or '-' }}</td>
+                    <td>{{ u.phone or '-' }}</td>
+                    <td>
+                        {% if u.role == 'admin' %}
+                            <span class="badge bg-danger rounded-pill">Admin</span>
+                        {% else %}
+                            <span class="badge bg-primary rounded-pill">Cử tri</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_deleted %}
+                            <span class="badge bg-dark rounded-pill">Đã xóa</span>
+                        {% elif u.is_active %}
+                            <span class="badge bg-success rounded-pill">Đang hoạt động</span>
+                        {% else %}
+                            <span class="badge bg-secondary rounded-pill">Đã khóa</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if u.role != 'admin' and not u.is_deleted %}
+                            {% if u.is_active %}
+                            <form method="POST" action="{{ url_for('deactivate_user', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-warning">Khóa</button>
+                            </form>
+                            {% else %}
+                            <form method="POST" action="{{ url_for('activate_user', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Mở lại</button>
+                            </form>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('delete_user', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Xóa mềm tài khoản này? Phiếu bầu đã bỏ vẫn được giữ.');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                            </form>
+                        {% else %}
+                            <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-0">Chưa có tài khoản nào.</p>
+    {% endif %}
+</div>
+{% endblock %}

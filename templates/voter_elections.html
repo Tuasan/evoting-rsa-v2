@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Cuộc bỏ phiếu của tôi{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h3 class="fw-bold mb-1"><i class="bi bi-box2-heart text-primary me-2"></i>Cuộc bỏ phiếu bạn đủ điều kiện tham gia</h3>
+    <p class="text-muted small mb-0">Danh sách được lọc tự động theo Mã định danh cá nhân của bạn</p>
+</div>
+
+{% if elections %}
+<div class="row g-4">
+    {% for election in elections %}
+    <div class="col-md-6">
+        <div class="card card-modern p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="fw-bold mb-0">{{ election.title }}</h5>
+                    {% if election_is_open(election) %}
+                        <span class="badge bg-success badge-status">Đang nhận phiếu</span>
+                    {% elif election.status == 'closed' or now >= election.end_at %}
+                        <span class="badge bg-dark badge-status">Đã kết thúc</span>
+                    {% else %}
+                        <span class="badge bg-secondary badge-status">Chưa mở</span>
+                    {% endif %}
+                </div>
+                <p class="text-muted small mb-3">{{ election.description or 'Không có mô tả.' }}</p>
+                <div class="bg-light rounded-3 p-2 small text-secondary mb-3">
+                    <div><i class="bi bi-clock me-1"></i> Mở từ: <strong>{{ election.start_at.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+                    <div><i class="bi bi-clock-history me-1"></i> Đến: <strong>{{ election.end_at.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+                </div>
+            </div>
+            <div class="d-flex gap-2 pt-2 border-top">
+                <a href="{{ url_for('voter_election_detail', election_id=election.id) }}" class="btn btn-primary btn-sm fw-semibold px-3">
+                    <i class="bi bi-hand-index-thumb me-1"></i> Vào Phòng bỏ phiếu
+                </a>
+                {% if election.status == 'closed' or now >= election.end_at %}
+                <a href="{{ url_for('election_results', election_id=election.id) }}" class="btn btn-warning btn-sm fw-semibold px-3">
+                    <i class="bi bi-bar-chart-fill me-1"></i> Xem Kết quả
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card card-modern p-5 text-center">
+    <i class="bi bi-calendar-x fs-1 text-muted mb-2"></i>
+    <h5 class="fw-bold">Bạn chưa có cuộc bỏ phiếu nào</h5>
+    <p class="text-muted small mb-0">Vui lòng liên hệ Quản trị viên để thêm Mã định danh của bạn vào danh sách cử tri hợp lệ.</p>
+</div>
+{% endif %}
+{% endblock %}
