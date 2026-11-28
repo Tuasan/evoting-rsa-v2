@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+evoting.db
+storage/
+instance/keys/private_key.pem
