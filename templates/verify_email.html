@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Xác minh email - E-Voting RSA{% endblock %}
+{% block content %}
+<div class="card card-modern p-4 mx-auto" style="max-width: 620px;">
+    <h3 class="fw-bold mb-3"><i class="bi bi-envelope-check-fill text-primary me-2"></i>Xác minh email trước khi bỏ phiếu</h3>
+    {% if user.email_verified %}
+    <div class="alert alert-success rounded-3">
+        <i class="bi bi-patch-check-fill me-2"></i> Email <strong>{{ user.email }}</strong> của bạn đã được xác minh. Bạn đã có thể vào phòng bỏ phiếu.
+    </div>
+    <a href="{{ url_for('voter_elections') }}" class="btn btn-primary fw-semibold px-4">Đi tới phòng bỏ phiếu</a>
+    {% elif user.email %}
+    <p class="text-muted">
+        Hệ thống đã gửi link xác minh tới email <strong>{{ user.email }}</strong>.
+        Link có hiệu lực trong <strong>24 giờ</strong> và chỉ dùng được 1 lần.
+        Bạn cần nhấn link đó thì mới được vào phòng bỏ phiếu.
+    </p>
+    <p class="text-muted small">Không thấy mail? Hãy kiểm tra cả mục Spam / Quảng cáo. Mỗi lần gửi lại, link cũ sẽ hết hiệu lực.</p>
+    <form method="POST" action="{{ url_for('resend_verification') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary fw-semibold px-4">
+            <i class="bi bi-send-fill me-1"></i> Gửi lại email xác minh
+        </button>
+    </form>
+    <div class="mt-3">
+        <a href="{{ url_for('profile') }}" class="small">Đổi sang email khác tại trang Hồ sơ</a>
+    </div>
+    {% else %}
+    <div class="alert alert-warning rounded-3">
+        Tài khoản của bạn chưa có email nên không thể xác minh. Hãy thêm email ở trang Hồ sơ, hệ thống sẽ gửi link xác minh cho email mới đó.
+    </div>
+    <a href="{{ url_for('profile') }}" class="btn btn-primary fw-semibold px-4">Thêm email ở trang Hồ sơ</a>
+    {% endif %}
+</div>
+{% endblock %}
