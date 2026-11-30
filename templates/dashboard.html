@@ -63,6 +63,12 @@
     </div>
 </div>
 {% else %}
+{% if not user.email_verified %}
+<div class="alert alert-warning rounded-3 mb-4">
+    <i class="bi bi-envelope-exclamation-fill me-2"></i> Email của bạn chưa được xác minh, bạn chưa thể vào phòng bỏ phiếu.
+    <a href="{{ url_for('verify_email_page') }}" class="fw-bold ms-1">Mở trang xác minh email &rarr;</a>
+</div>
+{% endif %}
 <div class="card card-modern p-4 border-start border-4 border-info">
     <h5 class="fw-bold mb-2"><i class="bi bi-info-circle-fill text-info me-2"></i>Hướng dẫn Bỏ phiếu An toàn</h5>
     <ol class="small text-muted mb-3">
