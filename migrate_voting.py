@@ -37,5 +37,9 @@ with app.app_context():
         "users", "is_deleted",
         "is_deleted BOOLEAN NOT NULL DEFAULT 0",
     )
+    _add_column_if_missing(
+        "users", "email_verified",
+        "email_verified BOOLEAN NOT NULL DEFAULT 0",
+    )
 
     print("Nang cap co so du lieu hoan tat.")
