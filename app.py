@@ -3,6 +3,8 @@ import hashlib
 import os
 import secrets
 import smtplib
+
+import requests
 from email.message import EmailMessage
 from pathlib import Path
 from functools import wraps
@@ -31,6 +33,25 @@ from argon2.exceptions import (
 
 BASE_DIR = Path(__file__).resolve().parent
 
+
+def _load_dotenv(path):
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(BASE_DIR / ".env")
+
 DATA_DIR = Path(
     os.environ.get("APP_DATA_DIR", BASE_DIR / "storage")
 )
@@ -41,9 +62,6 @@ KEY_DIR = DATA_DIR / "keys"
 KEY_DIR.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
-
-# Database: uu tien DATABASE_URL (PostgreSQL tren Render/Neon/Supabase),
-# neu khong co thi dung SQLite nhu cu.
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
     if DATABASE_URL.startswith("postgres://"):
@@ -65,8 +83,6 @@ if not app.config["SECRET_KEY"]:
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-# Ban v2: mac dinh bat Secure. Chi tat khi chay local qua HTTP
-# bang cach dat SESSION_COOKIE_SECURE=false.
 app.config["SESSION_COOKIE_SECURE"] = (
     os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true"
 )
@@ -75,8 +91,6 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=2)
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
 
-# Rate-limit: bo nho trong (memory). Du cho 1 worker tren Render free.
-# Neu chay nhieu worker thi doi sang Redis qua RATELIMIT_STORAGE_URI.
 limiter = Limiter(
     key_func=get_remote_address,
     app=app,
@@ -95,7 +109,7 @@ def set_security_headers(response):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' https://cdn.jsdelivr.net; "
-        "style-src 'self' https://cdn.jsdelivr.net "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net "
         "https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com "
         "https://cdn.jsdelivr.net; "
@@ -141,6 +155,7 @@ class User(db.Model):
     role = db.Column(db.String(10), nullable=False, default="voter")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     is_deleted = db.Column(db.Boolean, nullable=False, default=False)
+    email_verified = db.Column(db.Boolean, nullable=False, default=False)
 
     __table_args__ = (
         db.CheckConstraint(
@@ -156,8 +171,6 @@ class User(db.Model):
             "role",
             unique=True,
             sqlite_where=text("role = 'admin'"),
-            # Neu thieu dong nay, tren PostgreSQL index se thanh
-            # unique thuong tren cot role va chi cho phep 1 cu tri.
             postgresql_where=text("role = 'admin'"),
         ),
     )
@@ -173,7 +186,28 @@ class PasswordResetToken(db.Model):
         nullable=False,
         index=True,
     )
-    # Chi luu hash SHA256 cua token, khong luu token goc.
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+    )
+
+    user = db.relationship("User")
+
+
+class EmailVerificationToken(db.Model):
+    __tablename__ = "email_verification_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     token_hash = db.Column(db.String(64), nullable=False, unique=True)
     expires_at = db.Column(db.DateTime, nullable=False)
     used = db.Column(db.Boolean, nullable=False, default=False)
@@ -240,8 +274,6 @@ class ElectionEligibility(db.Model):
         nullable=False,
     )
 
-    # Ban demo: luu ma dinh danh de doi chieu voi tai khoan.
-    # Truoc khi trien khai thuc te, can thiet ke bao ve du lieu nay.
     identity_id = db.Column(db.String(100), nullable=False)
     voted = db.Column(db.Boolean, nullable=False, default=False)
 
@@ -268,10 +300,7 @@ class Ballot(db.Model):
         index=True,
     )
 
-    # Khoa AES da duoc ma hoa bang RSA-OAEP.
     encrypted_key = db.Column(db.LargeBinary, nullable=False)
-
-    # Nonce AES-GCM va noi dung phieu da ma hoa.
     nonce = db.Column(db.LargeBinary, nullable=False)
     ciphertext = db.Column(db.LargeBinary, nullable=False)
 
@@ -371,11 +400,10 @@ def decrypt_ballot(encrypted_key, nonce, ciphertext):
     aes = AESGCM(aes_key)
     plaintext = aes.decrypt(nonce, ciphertext, None)
 
-    # Noi dung duoc tao boi encrypt_ballot().
     try:
         data = json.loads(plaintext.decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
-        # Ho tro phieu thu da ma hoa theo dinh dang cu.
+        
         old_data = plaintext.decode("utf-8")
         parts = dict(
             item.split("=", 1)
@@ -398,9 +426,6 @@ def _smtp_configured():
 
 
 def send_reset_email(user, reset_link):
-    # Gui email dat lai mat khau qua SMTP lay tu bien moi truong.
-    # Khong hardcode tai khoan email nao trong code.
-    # Tra ve False neu chua cau hinh SMTP de phan goi tu xu ly tiep.
     if not _smtp_configured():
         return False
 
@@ -411,7 +436,6 @@ def send_reset_email(user, reset_link):
     if user.email:
         msg["To"] = user.email
     else:
-        # Tai khoan chi co so dien thoai thi khong gui duoc email.
         return False
     msg.set_content(
         "Ban vua yeu cau dat lai mat khau.\n"
@@ -438,6 +462,100 @@ def send_reset_email(user, reset_link):
     finally:
         server.quit()
     return True
+
+
+def send_email_via_resend(to_email, subject, html_body, text_body=""):
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    if not api_key or not to_email:
+        return False
+    sender = os.environ.get("RESEND_FROM", "onboarding@resend.dev").strip()
+    try:
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "from": sender,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+                "text": text_body or subject,
+            },
+            timeout=20,
+        )
+    except Exception:
+        app.logger.exception("Failed to call Resend API")
+        return False
+    if response.status_code not in (200, 201):
+        app.logger.warning(
+            "Resend API tra %s: %s",
+            response.status_code,
+            response.text[:500],
+        )
+        return False
+    return True
+
+
+def create_and_send_verification(user):
+    if not user.email:
+        return False, None
+    EmailVerificationToken.query.filter_by(
+        user_id=user.id, used=False
+    ).delete()
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    token = EmailVerificationToken(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=datetime.utcnow() + timedelta(hours=24),
+        used=False,
+    )
+    db.session.add(token)
+    db.session.commit()
+    verify_link = url_for(
+        "verify_email", token=raw_token, _external=True
+    )
+    sent = send_email_via_resend(
+        user.email,
+        "Xac minh email - He thong Bo phieu Dien tu",
+        (
+            "<p>Ban vua dang ky tai khoan bo phieu dien tu.</p>"
+            "<p>Nhan vao lien ket sau trong vong 24 gio de xac minh "
+            "email cua ban. Chi sau khi xac minh, ban moi duoc vao "
+            "phong bo phieu.</p>"
+            f'<p><a href="{verify_link}">Xac minh email cua toi</a></p>'
+            f"<p>Neu nut khong mo duoc, copy lien ket nay vao trinh "
+            f"duyet:<br>{verify_link}</p>"
+            "<p>Neu ban khong dang ky, hay bo qua email nay.</p>"
+        ),
+        (
+            "Nhan vao lien ket sau trong vong 24 gio de xac minh "
+            f"email cua ban:\n{verify_link}\n"
+            "Chi sau khi xac minh, ban moi duoc vao phong bo phieu."
+        ),
+    )
+    if not sent:
+        app.logger.warning(
+            "Chua cau hinh Resend, link xac minh email "
+            "(chi dung de test local): %s",
+            verify_link,
+        )
+    return sent, verify_link
+
+
+def email_verified_or_redirect(user):
+    if user is None or user.role == "admin":
+        return None
+    if not user.email or not user.email_verified:
+        flash(
+            "Ban can xac minh email truoc khi bo phieu. "
+            "He thong da gui link xac minh vao email cua ban.",
+            "error",
+        )
+        return redirect(url_for("verify_email_page"))
+    return None
 
 
 @app.route("/")
@@ -473,8 +591,6 @@ def register():
             flash("Hai mat khau khong khop.", "error")
             return render_template("register.html")
 
-        # Chong do tai khoan: moi truong hop trung lap deu tra
-        # cung 1 thong bao chung, khong noi ro truong nao bi trung.
         duplicate = False
         if email and User.query.filter_by(email=email).first():
             duplicate = True
@@ -506,7 +622,18 @@ def register():
             flash("Khong the tao tai khoan. Hay kiem tra du lieu.", "error")
             return render_template("register.html")
 
-        flash("Dang ky thanh cong. Ban co the dang nhap.", "success")
+        if user.email:
+            try:
+                create_and_send_verification(user)
+            except Exception:
+                app.logger.exception("Failed to send verification email")
+                db.session.rollback()
+
+        flash(
+            "Dang ky thanh cong. Hay mo email cua ban va nhan link "
+            "xac minh truoc khi bo phieu.",
+            "success",
+        )
         return redirect(url_for("login"))
 
     return render_template("register.html")
@@ -562,8 +689,8 @@ def forgot_password():
     if request.method == "POST":
         identifier = request.form.get("identifier", "").strip()
 
-        # Luon tra cung 1 thong bao, du tai khoan co ton tai hay khong,
-        # de khong lo tai khoan nao da dang ky.
+        
+        
         generic_message = (
             "Neu thong tin ton tai, he thong da gui huong dan "
             "dat lai mat khau."
@@ -579,7 +706,7 @@ def forgot_password():
             ).first()
 
         if user and user.is_active and user.email:
-            # Xoa token cu chua dung cua user nay truoc khi tao token moi.
+            
             PasswordResetToken.query.filter_by(
                 user_id=user.id, used=False
             ).delete()
@@ -604,8 +731,8 @@ def forgot_password():
                 app.logger.exception("Failed to send reset email")
                 sent = False
             if not sent:
-                # Chua cau hinh SMTP: chi ghi link ra log server de test
-                # local. Khong in mat khau, khong hien link cho nguoi dung.
+                
+                
                 app.logger.warning(
                     "Chua cau hinh SMTP, link dat lai mat khau "
                     "(chi dung de test local): %s",
@@ -668,6 +795,78 @@ def reset_password(token):
     return render_template("reset_password.html", token=token)
 
 
+@app.route("/verify-email")
+@login_required
+def verify_email_page():
+    user = db.session.get(User, session["user_id"])
+    return render_template("verify_email.html", user=user)
+
+
+@app.route("/verify-email/<token>")
+def verify_email(token):
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    record = EmailVerificationToken.query.filter_by(
+        token_hash=token_hash, used=False
+    ).first()
+
+    if record is None or record.expires_at < datetime.utcnow():
+        flash(
+            "Lien ket xac minh email khong hop le hoac da het han. "
+            "Hay dang nhap va gui lai email xac minh.",
+            "error",
+        )
+        return redirect(url_for("login"))
+
+    user = db.session.get(User, record.user_id)
+    if user is None or not user.is_active:
+        flash("Lien ket xac minh email khong hop le.", "error")
+        return redirect(url_for("login"))
+
+    user.email_verified = True
+    record.used = True
+    db.session.commit()
+
+    flash(
+        "Xac minh email thanh cong. Ban da duoc vao phong bo phieu.",
+        "success",
+    )
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/resend-verification", methods=["POST"])
+@login_required
+@limiter.limit("3 per hour")
+def resend_verification():
+    user = db.session.get(User, session["user_id"])
+    if user is None or not user.is_active:
+        session.clear()
+        return redirect(url_for("login"))
+    if user.role == "admin":
+        flash("Tai khoan admin khong can xac minh email.", "error")
+        return redirect(url_for("dashboard"))
+    if not user.email:
+        flash(
+            "Tai khoan cua ban chua co email. Hay them email o trang "
+            "Ho so truoc khi xac minh.",
+            "error",
+        )
+        return redirect(url_for("profile"))
+    if user.email_verified:
+        flash("Email cua ban da duoc xac minh roi.", "success")
+        return redirect(url_for("dashboard"))
+    try:
+        create_and_send_verification(user)
+    except Exception:
+        app.logger.exception("Failed to resend verification email")
+        db.session.rollback()
+    flash(
+        "He thong da gui lai email xac minh. Hay kiem tra hop thu "
+        "va ca muc Spam trong vong 24 gio.",
+        "success",
+    )
+    return redirect(url_for("verify_email_page"))
+
+
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
@@ -686,7 +885,7 @@ def profile():
         new_password = request.form.get("new_password", "")
         confirm_password = request.form.get("confirm_password", "")
 
-        # Ma dinh danh la co dinh, khong cho sua: khong doc tu form.
+        
 
         if not full_name:
             flash("Ho ten khong duoc de trong.", "error")
@@ -701,8 +900,8 @@ def profile():
         password_change = bool(new_password or confirm_password)
 
         if email_changed or phone_changed or password_change:
-            # Doi thong tin dang nhap hoac doi mat khau deu can
-            # xac thuc lai bang mat khau hien tai.
+            
+            
             try:
                 password_ok = password_hasher.verify(
                     user.password_hash, current_password
@@ -718,7 +917,7 @@ def profile():
                 return render_template("profile.html", user=user)
 
         if email_changed or phone_changed:
-            # Chong do tai khoan: trung lap tra thong bao chung.
+            
             duplicate = False
             if email_changed and email and User.query.filter_by(
                 email=email
@@ -741,11 +940,29 @@ def profile():
                 return render_template("profile.html", user=user)
             user.password_hash = password_hasher.hash(new_password)
 
+        
+        if email_changed:
+            user.email_verified = False
+
         user.full_name = full_name
         user.email = email
         user.phone = phone
         user.address = address
         db.session.commit()
+
+        if email_changed and email:
+            try:
+                create_and_send_verification(user)
+            except Exception:
+                app.logger.exception("Failed to send verification email")
+                db.session.rollback()
+            flash(
+                "Cap nhat thong tin thanh cong. Email moi cua ban can "
+                "duoc xac minh lai truoc khi bo phieu, hay mo email "
+                "va nhan link xac minh.",
+                "success",
+            )
+            return redirect(url_for("verify_email_page"))
 
         flash("Cap nhat thong tin thanh cong.", "success")
         return redirect(url_for("profile"))
@@ -849,9 +1066,9 @@ def delete_user(user_id):
         flash("Khong the xoa tai khoan admin duy nhat.", "error")
         return redirect(url_for("manage_users"))
 
-    # Xoa mem: chi khoa tai khoan va danh dau da xoa.
-    # KHONG xoa phieu bau da bo (bang ballots khong luu user_id),
-    # KHONG xoa ban ghi eligibility da voted.
+    
+    
+    
     target.is_active = False
     target.is_deleted = True
     db.session.commit()
@@ -1153,6 +1370,10 @@ def election_is_open(election):
 def voter_elections():
     user = db.session.get(User, session["user_id"])
 
+    blocked = email_verified_or_redirect(user)
+    if blocked is not None:
+        return blocked
+
     eligible_entries = ElectionEligibility.query.filter_by(
         identity_id=user.identity_id
     ).all()
@@ -1180,6 +1401,11 @@ def voter_elections():
 @role_required("voter")
 def voter_election_detail(election_id):
     user = db.session.get(User, session["user_id"])
+
+    blocked = email_verified_or_redirect(user)
+    if blocked is not None:
+        return blocked
+
     election = db.get_or_404(Election, election_id)
 
     eligibility = ElectionEligibility.query.filter_by(
@@ -1216,9 +1442,15 @@ def cast_vote(election_id):
         flash("Tai khoan khong con hoat dong.", "error")
         return redirect(url_for("login"))
 
+    
+    
+    blocked = email_verified_or_redirect(user)
+    if blocked is not None:
+        return blocked
+
     election = db.get_or_404(Election, election_id)
 
-    # Kiem tra trang thai va thoi gian ngay tai may chu.
+    
     if not election_is_open(election):
         flash("Cuoc bo phieu hien khong nhan phieu.", "error")
         return redirect(
@@ -1267,8 +1499,8 @@ def cast_vote(election_id):
             candidate.id,
         )
 
-        # Cap nhat co dieu kien de chi mot yeu cau co the
-        # su dung quyen bo phieu cua ban ghi nay.
+        
+        
         updated = (
             db.session.query(ElectionEligibility)
             .filter_by(
@@ -1309,7 +1541,7 @@ def cast_vote(election_id):
             url_for("voter_election_detail", election_id=election.id)
         )
 
-    # Khong thong bao lua chon da gui trong thong bao thanh cong.
+    
     flash("He thong da ghi nhan phieu cua ban.", "success")
     return redirect(
         url_for("voter_election_detail", election_id=election.id)
@@ -1321,7 +1553,7 @@ def cast_vote(election_id):
 def election_results(election_id):
     election = db.get_or_404(Election, election_id)
 
-    # Chi cong bo khi da dong hoac het thoi gian.
+    
     if election.status != "closed" and datetime.now() < election.end_at:
         flash("Ket qua chua duoc cong bo.", "error")
         if session.get("user_id"):
@@ -1353,8 +1585,8 @@ def election_results(election_id):
                 ballot.ciphertext,
             )
 
-            # Chi chap nhan phieu dung cuoc bo phieu va
-            # ung vien thuoc chinh cuoc bo phieu do.
+            
+            
             ballot_election_id = data.get("election_id")
             candidate_id = data.get("candidate_id")
 
@@ -1407,5 +1639,5 @@ def election_results(election_id):
 
 
 if __name__ == "__main__":
-    # Debug LUON TAT o ban v2. Khi deploy dung: gunicorn app:app
+    
     app.run(debug=False)
